@@ -17,3 +17,5 @@ build/
 
 # Temporary test files
 test_tmp_*
+data/features_*
+data/ablation_*

@@ -670,6 +670,23 @@ Ask the supervisor whether the model must be trained in C or whether training in
 
 This decision affects the model implementation and integration architecture.
 
+### Version 2 features and the Stage 3 ablation (exploratory)
+
+Version 1 (22 inputs, split by season: train up to 2015, validation 2016-2020, test 2021 and later) is kept unchanged.
+Version 2 adds feature groups to the 22 version-1 inputs (V1): DR (6), GAP (6), LOW (6), H2H (2) and LG (1), which makes 43 odds-free inputs.
+Three bookmaker-odds inputs (ip_h, ip_d, ip_gap) live in a separate file and are exploratory: their provenance is unverified, so they are never described as confirmed pre-match information.
+
+Stages: 1 = V2 builder and market file; 2 = variable-width ML pipeline (`ml2_*`) and `train_tool_v2`; 3 = ablation (`ablation.c`, `ablation_tool`, `test_ablation`); 4 = freeze one configuration and run a single `--final` on the test split, only after explicit approval.
+
+`ablation_tool [features.csv [market.csv [out_prefix]]]` runs 21 variants and 18 paired comparisons and writes
+`<prefix>_report.md`, `_variants.csv`, `_pairs.csv`, `_seasons.csv` and `_calibration.csv` (default prefix `data/ablation`). `--list-variants` prints the exact inputs of every variant.
+- Variants 1-12: V1, V1+each group, all 43, all 43 minus each group (full training rows). 13-17: matched rows with odds (V1, market only, V1+market, all 43, all 46). 18: raw normalised odds, no fit. 19-21: 2007-2015 sensitivity.
+- Decisions (10 keep/drop pairs) use the selection seasons 2016-2018 only. The confirmation seasons 2019-2020 are a same-direction check and never change a decision. Market and sensitivity pairs are informational.
+- Fixed draw quota: 26.5% of matches (the training draw rate) are predicted as draws; ordinary argmax results are always reported too.
+- Paired bootstrap over match dates, 2000 resamples, one fixed seed.
+- The test split is never loaded (skipped unread by the loader) and the study refuses to run if test rows are in memory. No model files are written (`ml2_model.c` is not linked).
+- Generated data, models and reports must stay out of public GitHub while the dataset licence is unresolved (`.gitignore`: `data/features_*`, `data/ablation_*`, `data/model_*`, `data/*report*.md`, `data/external/`).
+
 ---
 
 # 9. Build, Run, and Configuration
