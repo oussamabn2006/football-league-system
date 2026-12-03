@@ -1,0 +1,34 @@
+{
+  "name": "football-interface",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SofaScore-inspired web interface for the C football league system (React, local Node bridge, C program)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vite",
+    "server": "node server/index.js",
+    "build": "vite build",
+    "start": "vite build && node server/index.js",
+    "assets:players": "node scripts/download-player-portraits.mjs",
+    "test": "npm run test:logic && npm run test:bridge",
+    "test:logic": "node --test web/test/logic.test.mjs",
+    "test:bridge": "node --test \"server/test/*.test.js\"",
+    "test:render": "node --test web/test/render.test.mjs",
+    "test:components": "vitest run --config web/vitest.config.js"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.28.0"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "6.6.3",
+    "@testing-library/react": "16.0.1",
+    "@testing-library/user-event": "14.5.2",
+    "@vitejs/plugin-react": "4.3.3",
+    "jsdom": "25.0.1",
+    "vite": "5.4.11",
+    "vitest": "2.1.5"
+  }
+}

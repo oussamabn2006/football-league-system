@@ -684,8 +684,46 @@ Stages: 1 = V2 builder and market file; 2 = variable-width ML pipeline (`ml2_*`)
 - Decisions (10 keep/drop pairs) use the selection seasons 2016-2018 only. The confirmation seasons 2019-2020 are a same-direction check and never change a decision. Market and sensitivity pairs are informational.
 - Fixed draw quota: 26.5% of matches (the training draw rate) are predicted as draws; ordinary argmax results are always reported too.
 - Paired bootstrap over match dates, 2000 resamples, one fixed seed.
-- The test split is never loaded (skipped unread by the loader) and the study refuses to run if test rows are in memory. No model files are written (`ml2_model.c` is not linked).
+- The test split is never loaded (the loader skips test-season rows before parsing their result or feature values; it still reads each line's text, parses season and history counts, and reads the market file's odds for those matches without storing them) and the study refuses to run if test rows are in memory. No model files are written (`ml2_model.c` is not linked).
 - Generated data, models and reports must stay out of public GitHub while the dataset licence is unresolved (`.gitignore`: `data/features_*`, `data/ablation_*`, `data/model_*`, `data/*report*.md`, `data/external/`).
+
+### Stage 4: rolling-origin comparison of six odds-free candidates (exploratory)
+
+`stage4_tool` compares six candidates fixed in advance, all without odds (the odds provenance is unverified, so the primary model never reads them; the odds file is not even opened):
+
+| Candidate | Inputs | First training season |
+|---|---|---|
+| C0 | all 43 odds-free inputs (0-42), the Stage 3 baseline | 1992 |
+| C1 | V1 + GAP (0-21, 28-33) | 1992 |
+| C2 | V1 + SQ (0-21, 46-51) | 1992 |
+| C3 | V1 + GAP + SQ | 1992 |
+| C4a | all 43, historical-window sensitivity | 2000 |
+| C4b | all 43, historical-window sensitivity | 2004 |
+
+- SQ = the squares of the six GAP inputs (28-33), appended at master indices 46-51. It is a hypothesis about nonlinear strength-imbalance effects; no claim is made that a linear softmax peaks for draws at equal strength, or that SQ helps. Indices 0-45 are never changed or reinterpreted. The model capacity is `LOGREG_MAX_FEATURES` = 64 and the ML2 rows are `ML2_WIDE` = 46 wide, so each candidate is packed into the first k <= 43 slots of an ordinary ML2 row and run through the unchanged `ml2_run_experiment`; C0 therefore is the original all-43 model. No ML2 file was modified.
+- C4a and C4b are historical-window sensitivity experiments with training start dates fixed in advance; the odds are not part of that choice.
+- Folds, identical for every candidate. For an evaluated season S and first season F: outer training F..S-1, inner train F..S-3, inner validation S-2..S-1, evaluation S. Preprocessing is fitted from the training seasons of each step only; lambda is the grid value with the lowest inner-validation log loss; then the model is refitted on all seasons before S and S is scored once. Primary folds: S = 2011-2015. Walk-forward check: S = 2016-2020, which were used in Stage 2 and 3 decisions and are NOT fresh.
+- Five primary comparisons (C1, C2, C3, C4a, C4b against C0) and two informational ones (C3 vs C1, C3 vs C2), by per-match log loss pooled over the primary folds, with a bootstrap over match dates (10,000 resamples, fixed seed). Adopt only if all hold: R1 the one-sided 99th percentile of the difference is below 0 (Bonferroni 0.05/5), R2 the difference is at most -0.002, R3 better in at least 4 of the 5 primary folds, R4 the walk-forward pooled difference is not above 0. Otherwise C0 is kept. Draw AUC, quota precision/recall, Brier, accuracy, macro-F1 and calibration are reported but never decide.
+- Anchor: before the study the tool runs C0 in the Stage 3 protocol (train up to 2015, validation 2016-2020) and requires the validation log loss 0.973310 (tolerance 5e-6).
+- The test split is never loaded and there is no option for it. `--print-design` prints the pre-registered design without loading data.
+- Outputs `data/stage4_report.md`, `_folds.csv`, `_pairs.csv`, `_calibration.csv`, `_decision.txt` (ignored by git: `data/stage4_*`). `tests/stage4_mutations.py` is a mutation check to run locally.
+
+### Stage 5: frozen C0 and final-evaluation preparation (final evaluation DISABLED)
+
+Stage 4 kept C0 (the 43 odds-free inputs, training from 1992). `stage5_tool` prepares the one-time final evaluation without touching the test labels:
+`--print-protocol` prints the frozen protocol; `--verify-only` checks the frozen configuration, `data/stage4_decision.txt` and counts the scorable test matches per season
+from the columns season, `h_n5`, `a_n5` only; `--prepare` also fits the frozen model once (inner train 1992-2018, lambda on 2019-2020, refit on 1992-2020), checks the Stage 3
+anchor, saves `data/stage5_frozen_model.txt` and writes a manifest with its fingerprint and a preparation report. `--final` always refuses: `S5_FINAL_ENABLED = 0`, the
+scorer does not exist, and a future one must pass an approval-file and lock-file gate. See `STAGE5_PREPARATION.md` (protocol, metric definitions, leakage audit, open decisions).
+Outputs are ignored by git (`data/stage5_*`). `tests/stage5_mutations.py` is a mutation check to run locally.
+
+### Stage 6: the frozen C0 model inside the application
+
+`football_system --predict HOME AWAY [--date YYYY-MM-DD] [--model PREFIX] [--json]` returns home/draw/away probabilities from the frozen Stage 5 model, and `--model-status` verifies the model against its manifest and fingerprint. The artifacts are only read; a prediction is never stored as a result and never changes standings. Matches with fewer than 5 previous matches for either team are refused. See `STAGE6_INTEGRATION.md` (architecture, JSON examples, verification rules, limitations). Tests: `test_predictor` (synthetic data only).
+
+### Stage 7: the web interface
+
+React interface (fixtures with date navigation and probability bars, standings, team pages, match pages, season selector, persistent C0 model panel) → local Node bridge (`ui/server`) → `football_api` (C, JSON only, read-only). All football calculations stay in C. Predictions are shown only for unplayed matches. See `STAGE7_INTERFACE.md` (architecture, run commands, tests, limitations). Played-match details (goals, cards, line-ups, statistics) are read from the historical dataset folder. New C tests: `test_api_service`; Node tests are registered in CTest as `ui_*` when Node is installed.
 
 ---
 

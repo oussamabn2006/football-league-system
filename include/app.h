@@ -56,6 +56,36 @@ int app_load_csv(AppState *state, const char *path);
  */
 int app_fetch(AppState *state, const AppConfig *config);
 
+/*
+ * Loads the saved season files from..to (see dataset.h), merges them into
+ * one chronological list and replaces the matches held in the state. Prints
+ * a table with one line per season.
+ *
+ * If anything goes wrong the state is left unchanged.
+ * Returns 0 on success, -1 on error.
+ */
+int app_load_seasons(
+    AppState *state,
+    const char *dir,
+    const char *league,
+    int from,
+    int to
+);
+
+/*
+ * Converts the historical matches.csv (data/external/pl_history_dashboard/)
+ * into one season file per season in `dir`: matches_<league>_<year>.csv, in
+ * the format that --load-seasons reads. Prints one line per season.
+ *
+ * - An existing season file is NEVER overwritten (it is reported as skipped),
+ *   so the API data of the current season cannot be lost.
+ * - The original matches.csv is only read.
+ *
+ * Returns 0 if the file was read and every needed file was written or
+ * already existed, -1 otherwise.
+ */
+int app_import_history(const char *matches_csv, const char *dir, const char *league);
+
 /* Saves the matches held in the state. Returns 0 on success, -1 on error. */
 int app_save_csv(const AppState *state, const char *path);
 

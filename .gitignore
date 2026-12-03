@@ -19,3 +19,27 @@ build/
 test_tmp_*
 data/features_*
 data/ablation_*
+data/stage4_*
+data/stage5_*
+
+# Stage 7 web interface
+ui/node_modules/
+ui/dist/
+ui_demo_data/
+build_api/
+
+# Local credentials and downloaded API responses
+.env
+.env.*
+!.env.example
+apif_league.json
+players_page1.json
+pl_players_2026_page1.json
+
+# Generated dependencies and builds
+node_modules/
+dist/
+build/
+build_api/
+ui/node_modules/
+ui/dist/

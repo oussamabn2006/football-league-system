@@ -725,7 +725,8 @@ void abl_write_report(const AblStudy *study, FILE *out)
 {
     fprintf(out, "# Stage 3 - feature-group ablation (EXPLORATORY)\n\n");
     fprintf(out, "## Protections\n\n");
-    fprintf(out, "- Test rows in memory: 0. The test split was skipped unread by the loader and is never used (no `--final`, no test metric).\n");
+    fprintf(out, "- Test rows in memory: 0. The loader skips test-season rows before parsing their result letter or any feature value, and the study refuses to run if a test row is in memory (no `--final`, no test metric). "
+                 "To decide which rows to skip, the loader still reads each test line's text and parses its season and history counts, and the market file's odds for test-season matches are read; none of this is stored or used.\n");
     fprintf(out, "- Decisions use the selection rows (validation seasons up to %d: %zu rows) only.\n", study->options.selection_last_season, study->selection_rows);
     fprintf(out, "- The confirmation rows (%zu rows, later validation seasons) are reported as a same-direction check and never change a decision.\n", study->confirmation_rows);
     fprintf(out, "- Fixed draw quota: %.1f%% of matches predicted as draws (training draw rate of the full population: %.2f%%). Ordinary argmax results are reported next to it.\n",
@@ -740,7 +741,8 @@ void abl_write_report(const AblStudy *study, FILE *out)
         fprintf(out, "| 2007-2015 with odds (variants 19-21, sensitivity) | %zu |\n", study->from2007_train_rows);
     fprintf(out, "\nEvery variant is scored on the same %zu validation rows.\n\n", study->variant[0].validation_rows);
 
-    fprintf(out, "## Variants\n\nValidation metrics (argmax unless stated). Lambda is chosen on the selection rows only.\n\n");
+    fprintf(out, "## Variants\n\nValidation metrics (argmax unless stated). Lambda is chosen on the selection rows only. "
+                 "Do not rank variants from this table: the differences are small compared with the sampling noise of about 1,800 matches; the paired intervals below say what is supported.\n\n");
     fprintf(out, "| # | Variant | Inputs | Train rows | Lambda | Window | n | Acc | Macro-F1 | Log loss | Brier | Draw AUC | Quota draw P | Quota draw R |\n");
     fprintf(out, "|--:|---|--:|--:|--:|---|--:|--:|--:|--:|--:|--:|--:|--:|\n");
 
@@ -763,6 +765,11 @@ void abl_write_report(const AblStudy *study, FILE *out)
     fprintf(out, "\n## Paired comparisons (A minus B)\n\n");
     fprintf(out, "Negative delta log loss and positive delta draw AUC favour A. Role `decision`: the keep rule on the selection rows is a decision for that group. "
                  "Other roles are informational; `market` and `sensitivity` pairs never feed a decision. For leave-one-out pairs A is the full 43-input model, so KEEP means removing the group makes the model worse.\n\n");
+    fprintf(out, "The keep rule says KEEP if the whole 95%% interval of the log-loss difference is below 0 (basis: log loss), or if the log-loss estimate is not worse and the whole draw-AUC interval is above 0 (basis: draw AUC only). "
+                 "REJECT means no reliable improvement was found; it is not evidence that the group is useless. "
+                 "A KEEP is a lead supported on the selection rows, never a confirmed improvement: lambda was also chosen on these rows, so they are mildly optimistic, "
+                 "and the confirmation column only compares the sign of the log-loss estimate in the later seasons (it does not test it). "
+                 "Rows of `info`, `market` and `sensitivity` pairs show the rule for completeness and are exploratory.\n\n");
     fprintf(out, "| # | Role | A | B | Window | Rows | d log loss [95%%] | d draw AUC [95%%] | Rule | Confirmation same sign |\n|--:|---|---|---|---|--:|---|---|---|---|\n");
 
     for (int p = 0; p < ABL_PAIRS; p++)
@@ -773,10 +780,19 @@ void abl_write_report(const AblStudy *study, FILE *out)
         for (int w = 0; w < ABL_W_COUNT; w++)
         {
             const Ml2PairedResult *x = &r->paired[w];
+            char rule[64] = "-";
+
+            if (w == ABL_W_SELECTION)
+            {
+                const char *basis = r->decision != ML2_KEEP ? "" : (isfinite(x->ll_hi) && x->ll_hi < 0.0 ? ", log loss" : ", draw AUC only");
+                snprintf(rule, sizeof rule, "%s%s%s", r->decision == ML2_KEEP ? "KEEP" : "REJECT", basis,
+                         PAIRS[p].role == ABL_ROLE_DECISION ? "" : " (exploratory)");
+            }
+
             fprintf(out, "| %d | %s | %s | %s | %s | %zu | %.4f [%.4f, %.4f] | %.4f [%.4f, %.4f] | %s | %s |\n", p + 1, ROLE_NAMES[PAIRS[p].role],
                     VARIANTS[PAIRS[p].a - 1].name, VARIANTS[PAIRS[p].b - 1].name, WINDOW_NAMES[w], x->rows,
                     x->delta_log_loss, x->ll_lo, x->ll_hi, x->delta_auc, x->auc_lo, x->auc_hi,
-                    w == ABL_W_SELECTION ? (r->decision == ML2_KEEP ? "KEEP" : "REJECT") : "-",
+                    rule,
                     w == ABL_W_SELECTION ? (r->confirmation_agrees ? "yes" : "no") : "-");
         }
     }

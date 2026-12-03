@@ -73,7 +73,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    printf("Loaded %zu usable rows; %zu test rows skipped unread; test rows in memory: %zu\n",
+    printf("Loaded %zu usable rows; %zu test-season rows skipped without parsing result or features; test rows in memory: %zu\n",
            load.usable, load.skipped_test_rows, parts[SPLIT_TEST].count);
 
     if (abl_run(parts, &options, &study, error, sizeof error) != 0)
@@ -99,7 +99,7 @@ int main(int argc, char **argv)
         if (f != NULL)
         {
             fprintf(f, "\n## Anchor self-check\n\n- Variant 7 validation log loss %.6f against the recorded Stage 2 value 0.973310: %s\n"
-                       "- Test rows loaded: %zu (skipped unread: %zu)\n", ll7, ok ? "PASS" : "FAIL", parts[SPLIT_TEST].count, load.skipped_test_rows);
+                       "- Test rows loaded: %zu (test-season rows skipped without parsing result or features: %zu, which includes rows excluded for short history)\n", ll7, ok ? "PASS" : "FAIL", parts[SPLIT_TEST].count, load.skipped_test_rows);
             fclose(f);
         }
 

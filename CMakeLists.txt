@@ -266,3 +266,139 @@ target_link_libraries(test_ablation PRIVATE m)
 add_test(NAME ablation
     COMMAND test_ablation ${CMAKE_SOURCE_DIR}/data/external/pl_history_dashboard
 )
+
+# Stage 4 rolling-origin comparison: no model files are written, so ml2_model.c is not linked.
+set(S4_SOURCES
+    src/stage4.c
+    ${ML2_SOURCES}
+)
+list(REMOVE_ITEM S4_SOURCES src/ml2_model.c)
+
+add_executable(stage4_tool src/stage4_tool.c ${S4_SOURCES})
+target_include_directories(stage4_tool PRIVATE include)
+target_link_libraries(stage4_tool PRIVATE m)
+
+add_executable(test_stage4 tests/tests/test_stage4.c ${S4_SOURCES})
+target_include_directories(test_stage4 PRIVATE include tests)
+target_link_libraries(test_stage4 PRIVATE m)
+add_test(NAME stage4
+    COMMAND test_stage4
+)
+
+# Stage 5: frozen C0 model and final-evaluation preparation. The final evaluation is NOT built (S5_FINAL_ENABLED = 0).
+# ml2_model.c IS linked here: the frozen model is saved and loaded back.
+set(S5_SOURCES
+    src/stage5.c
+    src/stage4.c
+    ${ML2_SOURCES}
+)
+
+add_executable(stage5_tool src/stage5_tool.c ${S5_SOURCES})
+target_include_directories(stage5_tool PRIVATE include)
+target_link_libraries(stage5_tool PRIVATE m)
+
+add_executable(test_stage5 tests/tests/test_stage5.c ${S5_SOURCES})
+target_include_directories(test_stage5 PRIVATE include tests)
+target_link_libraries(test_stage5 PRIVATE m)
+add_test(NAME stage5
+    COMMAND test_stage5
+)
+
+# Stage 6: the frozen C0 model inside the application (read-only use of the Stage 5 artifacts).
+set(PRED_SOURCES
+    src/predictor.c
+    src/stage5.c
+    src/stage4.c
+    ${ML2_SOURCES}
+)
+
+# football_system already has csv_reader.c, historical_data.c, match_query.c and standings.c
+set(APP_PRED_SOURCES src/app_predict.c ${PRED_SOURCES})
+list(REMOVE_ITEM APP_PRED_SOURCES src/csv_reader.c src/historical_data.c)
+target_sources(football_system PRIVATE ${APP_PRED_SOURCES})
+target_link_libraries(football_system PRIVATE m)
+
+# One-shot final evaluation of the frozen C0 (separate from stage5.c; carries its own gate).
+set(S5F_SOURCES
+    src/stage5_final.c
+    ${PRED_SOURCES}
+)
+add_executable(stage5_final_tool src/stage5_final_tool.c ${S5F_SOURCES})
+target_include_directories(stage5_final_tool PRIVATE include)
+target_link_libraries(stage5_final_tool PRIVATE m)
+
+add_executable(test_stage5_final tests/tests/test_stage5_final.c src/stage5_final.c ${S5_SOURCES})
+target_include_directories(test_stage5_final PRIVATE include tests)
+target_link_libraries(test_stage5_final PRIVATE m)
+add_test(NAME stage5_final
+    COMMAND test_stage5_final
+)
+
+add_executable(test_predictor
+    tests/tests/test_predictor.c
+    src/app_predict.c
+    src/app.c
+    src/cli.c
+    src/dataset.c
+    src/match_query.c
+    src/match_display.c
+    src/standings.c
+    src/match_storage.c
+    src/match_validation.c
+    ${PRED_SOURCES}
+)
+target_include_directories(test_predictor PRIVATE include tests)
+target_link_libraries(test_predictor PRIVATE m)
+# synthetic data only: no real data, no frozen model, no match of 2021 or later is opened
+add_test(NAME predictor COMMAND test_predictor)
+
+# Stage 7: machine interface for the web interface (read-only; no network code, no changes to Stage 4/5/6 code).
+set(API_SOURCES
+    src/api_service.c
+    src/match_detail.c
+    src/json_out.c
+    src/dataset.c
+    src/match_validation.c
+    src/match_storage.c
+    src/match_query.c
+    src/standings.c
+    ${PRED_SOURCES}
+)
+
+add_executable(football_api src/api_main.c ${API_SOURCES})
+target_include_directories(football_api PRIVATE include)
+target_link_libraries(football_api PRIVATE m)
+
+add_executable(make_demo_data tests/tools/make_demo_data.c ${API_SOURCES})
+target_include_directories(make_demo_data PRIVATE include tests/tests)
+target_link_libraries(make_demo_data PRIVATE m)
+
+add_executable(test_api_service tests/tests/test_api_service.c ${API_SOURCES})
+target_include_directories(test_api_service PRIVATE include tests tests/tests)
+target_link_libraries(test_api_service PRIVATE m)
+# synthetic data only: the test writes its own season files and model into a temporary folder
+add_test(NAME api_service COMMAND test_api_service)
+
+# ---------------------------------------------------------------- Stage 7: web interface tests
+# These run only when Node.js (>= 20) is installed. They need no npm packages. The browser components
+# (vitest, "npm run test:components") are run separately after "npm install" in ui/.
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE)
+    set(UI_DIR ${CMAKE_SOURCE_DIR}/ui)
+    set(UI_DEMO_DIR ${CMAKE_BINARY_DIR}/ui_demo_data)
+    file(GLOB UI_BRIDGE_TESTS ${UI_DIR}/server/test/*.test.js)
+
+    add_test(NAME ui_demo_clean COMMAND ${CMAKE_COMMAND} -E remove_directory ${UI_DEMO_DIR})
+    add_test(NAME ui_demo_data COMMAND make_demo_data ${UI_DEMO_DIR})
+    set_tests_properties(ui_demo_clean PROPERTIES FIXTURES_SETUP ui_demo_clean)
+    set_tests_properties(ui_demo_data PROPERTIES FIXTURES_REQUIRED ui_demo_clean FIXTURES_SETUP ui_demo)
+
+    add_test(NAME ui_logic COMMAND ${NODE_EXECUTABLE} --test web/test/logic.test.mjs WORKING_DIRECTORY ${UI_DIR})
+    add_test(NAME ui_bridge COMMAND ${NODE_EXECUTABLE} --test ${UI_BRIDGE_TESTS} WORKING_DIRECTORY ${UI_DIR})
+    add_test(NAME ui_render COMMAND ${NODE_EXECUTABLE} --test web/test/render.test.mjs WORKING_DIRECTORY ${UI_DIR})
+    set_tests_properties(ui_bridge ui_render PROPERTIES
+        FIXTURES_REQUIRED ui_demo
+        ENVIRONMENT "FOOTBALL_API_BIN=$<TARGET_FILE:football_api>;FOOTBALL_DEMO_DIR=${UI_DEMO_DIR}")
+else()
+    message(STATUS "Node.js not found: the web interface tests (ui_*) are not registered")
+endif()

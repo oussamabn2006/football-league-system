@@ -14,6 +14,8 @@
 #endif
 
 #include "cli.h"
+#include "dataset.h"
+#include "historical_data.h"
 #include "match_display.h"
 #include "match_query.h"
 #include "match_service.h"
@@ -198,6 +200,171 @@ int app_load_csv(AppState *state, const char *path)
     return 0;
 }
 
+int app_load_seasons(
+    AppState *state,
+    const char *dir,
+    const char *league,
+    int from,
+    int to
+)
+{
+    if (state == NULL)
+    {
+        return -1;
+    }
+
+    Match *loaded = NULL;
+    size_t count = 0;
+    DatasetReport report;
+    char error[LINE_SIZE];
+
+    if (dataset_load_seasons(dir, league, from, to,
+                             &loaded, &count, &report,
+                             error, sizeof(error)) != 0)
+    {
+        fprintf(stderr, "Could not load the seasons: %s\n", error);
+        return -1;
+    }
+
+    char source[APP_SOURCE_SIZE];
+    snprintf(source, sizeof(source), "seasons %d-%d", from, to);
+
+    set_matches(state, loaded, count, source);
+
+    printf("Loaded %zu matches from %zu season files.\n", count, report.files_loaded);
+    dataset_print_report(&report);
+
+    return 0;
+}
+
+int app_import_history(const char *matches_csv, const char *dir, const char *league)
+{
+    if (matches_csv == NULL || dir == NULL || league == NULL)
+    {
+        return -1;
+    }
+
+    HistoricalMatch *history = NULL;
+    size_t history_count = 0;
+    HistoricalLoadReport report;
+    char error[LINE_SIZE];
+
+    if (historical_load_matches(matches_csv, &history, &history_count,
+                                &report, error, sizeof(error)) != 0)
+    {
+        fprintf(stderr, "Could not read the historical matches: %s\n", error);
+        return -1;
+    }
+
+    printf("Read %zu matches from %s (%zu invalid, %zu duplicate rows dropped).\n",
+           report.loaded, matches_csv, report.invalid_rows, report.duplicate_ids);
+
+    if (report.first_problem[0] != '\0')
+    {
+        printf("First problem: %s\n", report.first_problem);
+    }
+
+    Match *matches = NULL;
+    size_t count = 0;
+    int result = 0;
+
+    if (historical_to_matches(history, history_count, &matches, &count) != 0)
+    {
+        fprintf(stderr, "Not enough memory.\n");
+        free(history);
+        return -1;
+    }
+
+    free(history);
+
+    Match *season_matches = malloc((count > 0 ? count : 1) * sizeof *season_matches);
+
+    if (season_matches == NULL)
+    {
+        fprintf(stderr, "Not enough memory.\n");
+        free(matches);
+        return -1;
+    }
+
+    printf("\n%-8s %8s  %s\n", "SEASON", "MATCHES", "FILE");
+
+    int previous = 0;
+    size_t season_count = 0;
+
+    for (;;)
+    {
+        /* The next season, in ascending order. */
+        int season = 0;
+
+        for (size_t i = 0; i < count; i++)
+        {
+            if (matches[i].season > previous && (season == 0 || matches[i].season < season))
+            {
+                season = matches[i].season;
+            }
+        }
+
+        if (season == 0)
+        {
+            break;
+        }
+
+        previous = season;
+        season_count++;
+
+        size_t n = 0;
+
+        for (size_t i = 0; i < count; i++)
+        {
+            if (matches[i].season == season)
+            {
+                season_matches[n++] = matches[i];
+            }
+        }
+
+        char path[LINE_SIZE];
+
+        if (dataset_season_path(path, sizeof(path), dir, league, season) != 0)
+        {
+            fprintf(stderr, "Error: the file name for season %d is too long.\n", season);
+            result = -1;
+            continue;
+        }
+
+        if (app_file_exists(path))
+        {
+            printf("%-8d %8zu  %s (already exists, not overwritten)\n", season, n, path);
+            continue;
+        }
+
+        if (save_with_folder(path, season_matches, n) != 0)
+        {
+            fprintf(stderr, "Error: season file %s could not be written.\n", path);
+            result = -1;
+            continue;
+        }
+
+        printf("%-8d %8zu  %s\n", season, n, path);
+    }
+
+    printf("\nThese files come from third-party data: check the licence before "
+           "publishing them\n(for example, do not commit them to a public repository).\n");
+
+    if (result == 0)
+    {
+        printf("Historical import complete: %zu matches across %zu seasons.\n",
+               report.loaded, season_count);
+    }
+    else
+    {
+        fprintf(stderr, "Historical import failed; one or more season files could not be written.\n");
+    }
+
+    free(season_matches);
+    free(matches);
+    return result;
+}
+
 int app_fetch(AppState *state, const AppConfig *config)
 {
     if (state == NULL || config == NULL)
@@ -303,21 +470,68 @@ void app_show_standings(const AppState *state)
         return;
     }
 
+    /*
+     * A league table belongs to one season. If several seasons are loaded,
+     * only the latest one is used (mixing them would add up different years).
+     */
+    int latest = state->matches[0].season;
+    bool several_seasons = false;
+
+    for (size_t i = 1; i < state->count; i++)
+    {
+        if (state->matches[i].season != latest)
+        {
+            several_seasons = true;
+        }
+
+        if (state->matches[i].season > latest)
+        {
+            latest = state->matches[i].season;
+        }
+    }
+
+    const Match *used = state->matches;
+    size_t used_count = state->count;
+    Match *own = NULL;
+
+    if (several_seasons)
+    {
+        own = malloc(state->count * sizeof *own);
+
+        if (own == NULL)
+        {
+            fprintf(stderr, "Not enough memory.\n");
+            return;
+        }
+
+        used_count = 0;
+
+        for (size_t i = 0; i < state->count; i++)
+        {
+            if (state->matches[i].season == latest)
+            {
+                own[used_count++] = state->matches[i];
+            }
+        }
+
+        used = own;
+        printf("The data holds several seasons: showing the standings of season %d.\n",
+               latest);
+    }
+
     TeamStanding *standings = NULL;
     size_t team_count = 0;
 
-    if (calculate_standings(
-            state->matches,
-            state->count,
-            &standings,
-            &team_count) != 0)
+    if (calculate_standings(used, used_count, &standings, &team_count) != 0)
     {
         fprintf(stderr, "Failed to calculate standings.\n");
+        free(own);
         return;
     }
 
     display_standings(standings, team_count);
     free(standings);
+    free(own);
 }
 
 /* ------------------------------------------------------------------ */

@@ -11,6 +11,16 @@ typedef struct
     bool fetch;              /* --fetch: download the season from the API   */
     const char *load_path;   /* --load FILE: CSV to load (points into argv) */
     bool no_menu;            /* --no-menu: print the standings and exit     */
+    const char *import_path; /* --import-history FILE (points into argv)     */
+    int season;              /* --season YEAR: 0 = the default season       */
+    int seasons_from;        /* --load-seasons FROM TO: 0 = not used        */
+    int seasons_to;
+    const char *predict_home; /* --predict HOME AWAY                         */
+    const char *predict_away;
+    const char *predict_date; /* --date YYYY-MM-DD                           */
+    const char *model_prefix; /* --model PREFIX                              */
+    bool model_status;        /* --model-status                              */
+    bool json;                /* --json                                      */
     bool help;               /* -h / --help                                 */
 } CliOptions;
 

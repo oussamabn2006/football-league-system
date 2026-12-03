@@ -184,6 +184,16 @@ static void run_menu(AppState *state, const char *script)
     printf("\n");    /* the menu ends on a prompt without a line break */
 }
 
+#define HIST_FILE   "test_tmp_app_hist.csv"
+
+static void remove_import_files(void)
+{
+    remove("matches_tstimp_1992.csv");
+    remove("matches_tstimp_1993.csv");
+    remove("matches_tstimp_2026.csv");
+    remove(HIST_FILE);
+}
+
 static void cleanup(void)
 {
     remove(TMP_CSV);
@@ -191,6 +201,9 @@ static void cleanup(void)
     remove(TMP_BAD);
     remove(TMP_SCRIPT);
     remove(TMP_DIR "/out.csv");
+    remove_import_files();
+    remove("matches_tstapp_2023.csv");
+    remove("matches_tstapp_2024.csv");
 #ifdef _WIN32
     _rmdir(TMP_DIR);
 #else
@@ -232,6 +245,25 @@ static void test_cli_valid(void)
     char *help[] = { "prog", "--help" };
     CHECK(cli_parse(2, help, &o, err, sizeof err) == 0 && o.help, "--help");
 
+    CHECK(cli_parse(1, none, &o, err, sizeof err) == 0 &&
+          o.season == 0 && o.seasons_from == 0 && o.seasons_to == 0, "season defaults");
+
+    char *season[] = { "prog", "--season", "2024" };
+    CHECK(cli_parse(3, season, &o, err, sizeof err) == 0 && o.season == 2024 && !o.fetch,
+          "--season");
+
+    char *season_fetch[] = { "prog", "--fetch", "--season", "2023", "--no-menu" };
+    CHECK(cli_parse(5, season_fetch, &o, err, sizeof err) == 0 &&
+          o.fetch && o.season == 2023 && o.no_menu, "--fetch --season");
+
+    char *range[] = { "prog", "--load-seasons", "2021", "2025" };
+    CHECK(cli_parse(4, range, &o, err, sizeof err) == 0 &&
+          o.seasons_from == 2021 && o.seasons_to == 2025 && o.season == 0, "--load-seasons");
+
+    char *range_one[] = { "prog", "--load-seasons", "2024", "2024", "--no-menu" };
+    CHECK(cli_parse(5, range_one, &o, err, sizeof err) == 0 &&
+          o.seasons_from == 2024 && o.seasons_to == 2024 && o.no_menu, "one-season range");
+
     char *help_short[] = { "prog", "-h" };
     CHECK(cli_parse(2, help_short, &o, err, sizeof err) == 0 && o.help, "-h");
 
@@ -268,6 +300,81 @@ static void test_cli_invalid(void)
 
     char *twice[] = { "prog", "--load", "a.csv", "--load", "b.csv" };
     CHECK(cli_parse(5, twice, &o, err, sizeof err) != 0, "--load twice accepted");
+
+    char *no_year[] = { "prog", "--season" };
+    CHECK(cli_parse(2, no_year, &o, err, sizeof err) != 0, "--season without a year");
+    CHECK(strstr(err, "--season") != NULL, "message: '%s'", err);
+
+    static char *const bad_years[] = { "abc", "24", "20245", "2024x", "-2024", "1899", "2101", "", " 2024" };
+    for (size_t i = 0; i < sizeof bad_years / sizeof bad_years[0]; i++)
+    {
+        char *argv[] = { "prog", "--season", bad_years[i] };
+        CHECK(cli_parse(3, argv, &o, err, sizeof err) != 0, "--season '%s' accepted", bad_years[i]);
+    }
+
+    char *import[] = { "prog", "--import-history", "matches.csv" };
+    CHECK(cli_parse(3, import, &o, err, sizeof err) == 0 &&
+          o.import_path != NULL && strcmp(o.import_path, "matches.csv") == 0 &&
+          !o.fetch && o.season == 0, "--import-history");
+
+    char *import_none[] = { "prog", "--import-history" };
+    CHECK(cli_parse(2, import_none, &o, err, sizeof err) != 0 && strstr(err, "--import-history") != NULL,
+          "--import-history without a path");
+
+    char *import_option[] = { "prog", "--import-history", "--fetch" };
+    CHECK(cli_parse(3, import_option, &o, err, sizeof err) != 0, "--import-history --fetch");
+
+    char *import_empty[] = { "prog", "--import-history", "" };
+    CHECK(cli_parse(3, import_empty, &o, err, sizeof err) != 0, "--import-history with an empty path");
+
+    char *import_twice[] = { "prog", "--import-history", "a.csv", "--import-history", "b.csv" };
+    CHECK(cli_parse(5, import_twice, &o, err, sizeof err) != 0, "--import-history twice");
+
+    char *import_fetch[] = { "prog", "--import-history", "a.csv", "--fetch" };
+    CHECK(cli_parse(4, import_fetch, &o, err, sizeof err) != 0, "--import-history with --fetch");
+    char *import_load[] = { "prog", "--load", "x.csv", "--import-history", "a.csv" };
+    CHECK(cli_parse(5, import_load, &o, err, sizeof err) != 0, "--import-history with --load");
+    char *import_season[] = { "prog", "--season", "2024", "--import-history", "a.csv" };
+    CHECK(cli_parse(5, import_season, &o, err, sizeof err) != 0, "--import-history with --season");
+    char *import_range[] = { "prog", "--import-history", "a.csv", "--load-seasons", "2021", "2022" };
+    CHECK(cli_parse(6, import_range, &o, err, sizeof err) != 0, "--import-history with --load-seasons");
+
+    char *season_twice[] = { "prog", "--season", "2024", "--season", "2025" };
+    CHECK(cli_parse(5, season_twice, &o, err, sizeof err) != 0, "--season twice accepted");
+
+    char *season_option[] = { "prog", "--season", "--fetch" };
+    CHECK(cli_parse(3, season_option, &o, err, sizeof err) != 0, "--season --fetch accepted");
+
+    char *season_load[] = { "prog", "--season", "2024", "--load", "x.csv" };
+    CHECK(cli_parse(5, season_load, &o, err, sizeof err) != 0, "--season with --load accepted");
+
+    char *range_short[] = { "prog", "--load-seasons", "2021" };
+    CHECK(cli_parse(3, range_short, &o, err, sizeof err) != 0, "--load-seasons with one year");
+    CHECK(o.seasons_from == 0, "half-read range left in the options");
+
+    char *range_none[] = { "prog", "--load-seasons" };
+    CHECK(cli_parse(2, range_none, &o, err, sizeof err) != 0, "--load-seasons without years");
+
+    char *range_text[] = { "prog", "--load-seasons", "2021", "now" };
+    CHECK(cli_parse(4, range_text, &o, err, sizeof err) != 0, "--load-seasons with text");
+
+    char *range_reversed[] = { "prog", "--load-seasons", "2025", "2021" };
+    CHECK(cli_parse(4, range_reversed, &o, err, sizeof err) != 0, "reversed range accepted");
+
+    char *range_wide[] = { "prog", "--load-seasons", "1950", "2100" };
+    CHECK(cli_parse(4, range_wide, &o, err, sizeof err) != 0, "range of 151 seasons accepted");
+
+    char *range_twice[] = { "prog", "--load-seasons", "2021", "2022", "--load-seasons", "2023", "2024" };
+    CHECK(cli_parse(7, range_twice, &o, err, sizeof err) != 0, "--load-seasons twice accepted");
+
+    char *range_fetch[] = { "prog", "--load-seasons", "2021", "2022", "--fetch" };
+    CHECK(cli_parse(5, range_fetch, &o, err, sizeof err) != 0, "--load-seasons with --fetch");
+
+    char *range_load[] = { "prog", "--load", "x.csv", "--load-seasons", "2021", "2022" };
+    CHECK(cli_parse(6, range_load, &o, err, sizeof err) != 0, "--load-seasons with --load");
+
+    char *range_season[] = { "prog", "--load-seasons", "2021", "2022", "--season", "2022" };
+    CHECK(cli_parse(6, range_season, &o, err, sizeof err) != 0, "--load-seasons with --season");
 
     char *stray[] = { "prog", "x.csv" };
     CHECK(cli_parse(2, stray, &o, err, sizeof err) != 0, "stray argument accepted");
@@ -619,6 +726,110 @@ static void test_menu_load_display_save(void)
 /* Browsing: team search, upcoming, latest, sub-menu                  */
 /* ------------------------------------------------------------------ */
 
+static void test_load_seasons(void)
+{
+    AppState s;
+    app_init(&s);
+
+    /* Season files in the current folder: matches_tstapp_<year>.csv */
+    Match one = sample("a", "Arsenal", "Chelsea", 2, 1, true, "final");
+    Match two = sample("b", "Everton", "Fulham", 0, 0, true, "final");
+    one.season = 2023;
+    two.season = 2024;
+    copy_text(one.date, sizeof one.date, "2023-09-01");
+    copy_text(two.date, sizeof two.date, "2024-09-01");
+
+    CHECK(save_matches_csv("matches_tstapp_2023.csv", &one, 1) == 0, "setup 2023");
+    CHECK(save_matches_csv("matches_tstapp_2024.csv", &two, 1) == 0, "setup 2024");
+
+    CHECK(app_load_seasons(&s, "", "tstapp", 2023, 2024) == 0, "load failed");
+    CHECK(s.count == 2, "expected 2 matches, got %zu", s.count);
+    CHECK(strstr(s.source, "2023") != NULL && strstr(s.source, "2024") != NULL,
+          "source is '%s'", s.source);
+    CHECK(strcmp(s.matches[0].game_id, "a") == 0, "not chronological");
+
+    /* Standings of a multi-season dataset must not crash (latest season only). */
+    app_show_standings(&s);
+
+    /* A missing season: error, and the data stays. */
+    CHECK(app_load_seasons(&s, "", "tstapp", 2023, 2025) != 0, "missing season accepted");
+    CHECK(s.count == 2, "data changed after a failed load (%zu)", s.count);
+
+    CHECK(app_load_seasons(NULL, "", "tstapp", 2023, 2024) != 0, "NULL state accepted");
+    CHECK(app_load_seasons(&s, "", "tstapp", 2024, 2023) != 0, "reversed range accepted");
+    CHECK(s.count == 2, "data changed after a bad range");
+
+    remove("matches_tstapp_2023.csv");
+    remove("matches_tstapp_2024.csv");
+    app_free(&s);
+}
+
+/* ------------------------------------------------------------------ */
+/* Importing the historical matches.csv                                */
+/* ------------------------------------------------------------------ */
+
+#define HIST_HEADER \
+    "match_id,season,date,home,away,home_goals,away_goals,result,ht_home_goals,ht_away_goals,referee," \
+    "home_shots,away_shots,home_shots_on_target,away_shots_on_target,home_fouls,away_fouls," \
+    "home_corners,away_corners,home_yellow,away_yellow,home_red,away_red," \
+    "odds_home,odds_draw,odds_away,attendance,ground\r\n"
+
+static void test_import_history(void)
+{
+    remove_import_files();
+
+    write_text(HIST_FILE, HIST_HEADER
+        "1992-001,1992\xE2\x80\x93" "93,1992-08-15,Arsenal,Norwich City,2,4,A,,,,,,,,,,,,0,1,0,0,,,,,\r\n"
+        "1992-002,1992\xE2\x80\x93" "93,1992-08-16,Chelsea,Everton,1,1,D,,,,,,,,,,,,0,0,0,0,,,,,\r\n"
+        "1993-001,1993\xE2\x80\x93" "94,1993-08-14,Everton,Arsenal,0,3,A,,,,,,,,,,,,0,0,0,0,,,,,\r\n"
+        "1993-002,1993\xE2\x80\x93" "94,1993-02-30,Bad,Date,0,3,A,,,,,,,,,,,,0,0,0,0,,,,,\r\n");
+
+    CHECK(app_import_history(HIST_FILE, "", "tstimp") == 0, "import failed");
+    CHECK(file_exists("matches_tstimp_1992.csv") && file_exists("matches_tstimp_1993.csv"),
+          "one file per season expected");
+    CHECK(rows_in_csv("matches_tstimp_1992.csv") == 2 && rows_in_csv("matches_tstimp_1993.csv") == 1,
+          "rows per season: %zu and %zu", rows_in_csv("matches_tstimp_1992.csv"), rows_in_csv("matches_tstimp_1993.csv"));
+
+    /* The files are what --load-seasons reads. */
+    AppState s;
+    app_init(&s);
+    CHECK(app_load_seasons(&s, "", "tstimp", 1992, 1993) == 0 && s.count == 3, "the imported files cannot be loaded");
+    CHECK(s.count == 3 && strcmp(s.matches[0].game_id, "1992-001") == 0 && s.matches[0].away_score == 4 &&
+          s.matches[0].has_score && strcmp(s.matches[0].status, "final") == 0 &&
+          s.matches[2].season == 1993, "loaded values");
+    app_free(&s);
+
+    /* A season file that exists is never overwritten. */
+    write_text("matches_tstimp_1992.csv", "keep me\n");
+    CHECK(app_import_history(HIST_FILE, "", "tstimp") == 0, "second import failed");
+    FILE *f = fopen("matches_tstimp_1992.csv", "rb");
+    char kept[32] = "";
+    if (f != NULL)
+    {
+        size_t got = fread(kept, 1, sizeof kept - 1, f);
+        kept[got] = '\0';
+        fclose(f);
+    }
+    CHECK(strcmp(kept, "keep me\n") == 0, "an existing season file was overwritten: '%s'", kept);
+
+    /* The source file is only read. */
+    f = fopen(HIST_FILE, "rb");
+    CHECK(f != NULL, "the source file vanished");
+    if (f != NULL)
+        fclose(f);
+
+    /* Problems. */
+    CHECK(app_import_history("test_tmp_app_nothing.csv", "", "tstimp") != 0, "missing source accepted");
+    CHECK(app_import_history(NULL, "", "tstimp") != 0, "NULL path accepted");
+    CHECK(app_import_history(HIST_FILE, NULL, "tstimp") != 0, "NULL folder accepted");
+    CHECK(app_import_history(HIST_FILE, "", NULL) != 0, "NULL league accepted");
+
+    write_text(HIST_FILE, "match_id,season\r\n1992-001,1992-93\r\n");
+    CHECK(app_import_history(HIST_FILE, "", "tstimp") != 0, "file without the required columns accepted");
+
+    remove_import_files();
+}
+
 static void test_browse_functions(void)
 {
     AppState s;
@@ -795,6 +1006,8 @@ int main(void)
     run_test("menu: long line is discarded",         test_menu_long_line_is_discarded);
     run_test("menu: actions without data",           test_menu_without_data);
     run_test("menu: load, display, save",            test_menu_load_display_save);
+    run_test("load several seasons",                 test_load_seasons);
+    run_test("import the historical matches.csv",    test_import_history);
     run_test("browse: team search and lists",        test_browse_functions);
     run_test("browse: ambiguous team names",         test_browse_ambiguous_names);
     run_test("menu: browse sub-menu",                test_menu_browse);

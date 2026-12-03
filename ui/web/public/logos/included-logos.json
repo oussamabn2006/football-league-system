@@ -1,0 +1,146 @@
+[
+  {
+    "slug": "birmingham-city",
+    "name": "Birmingham City",
+    "filename": "birmingham-city-logo-footylogos.png",
+    "sha256": "df7c90b69152525f627ab21e09306994bcd3deab70e42d40780a5ff48ee14074"
+  },
+  {
+    "slug": "blackburn-rovers",
+    "name": "Blackburn Rovers",
+    "filename": "blackburn-rovers-logo-footylogos.png",
+    "sha256": "4bbba09485643e9eab1778d40254156676f9e6fd92d1b6155e9b462bfab7db0d"
+  },
+  {
+    "slug": "bolton-wanderers",
+    "name": "Bolton Wanderers",
+    "filename": "bolton-wanderers-logo-footylogos.png",
+    "sha256": "b3c7fdbaf72fa02bc6379215d0ae8e3c133747ab02e42363561e1be7f58fb0be"
+  },
+  {
+    "slug": "bristol-city",
+    "name": "Bristol City",
+    "filename": "bristol-city-logo-footylogos.png",
+    "sha256": "6d955d45e9359fa688db1544a673f943dce10aae07c9531e17b5e1f278c5692d"
+  },
+  {
+    "slug": "burnley",
+    "name": "Burnley",
+    "filename": "burnley-logo-footylogos.png",
+    "sha256": "e4860fdc1fbf4d151c937e07fca119f0368cbbeb072f523d28131ae4d3110817"
+  },
+  {
+    "slug": "cardiff-city",
+    "name": "Cardiff City",
+    "filename": "cardiff-city-logo-footylogos.png",
+    "sha256": "9926cefed99493dafdcbb66b9213a9249462c02a1a0585c5ed99f0f226d9b7da"
+  },
+  {
+    "slug": "charlton-athletic",
+    "name": "Charlton Athletic",
+    "filename": "charlton-athletic-logo-footylogos.png",
+    "sha256": "6b3d15f2318dd3b10689a43da0a9d72e5ae2842e1717664a9c7effec880b1881"
+  },
+  {
+    "slug": "derby-county",
+    "name": "Derby County",
+    "filename": "derby-county-logo-footylogos.png",
+    "sha256": "67cf20829e49527b670c2fa4bc4ed513cd57b4f90656ee3c2548672cea6394d9"
+  },
+  {
+    "slug": "lincoln-city",
+    "name": "Lincoln City",
+    "filename": "lincoln-city-logo-footylogos.png",
+    "sha256": "d518750c6804556d3bf3f04ba98d3a10c96d8592f5a03a9e4f006bcf59ea927c"
+  },
+  {
+    "slug": "middlesbrough",
+    "name": "Middlesbrough",
+    "filename": "middlesbrough-logo-footylogos.png",
+    "sha256": "0cc19dd67b41359f6aaaaf5525a0e0c86a752ab100b783f087018e2b16ee2189"
+  },
+  {
+    "slug": "millwall",
+    "name": "Millwall",
+    "filename": "millwall-logo-footylogos.png",
+    "sha256": "b78625e2718ea8d00d498f2bed626142cb9aa1b6c06c25e0786cabb67da833dc"
+  },
+  {
+    "slug": "norwich-city",
+    "name": "Norwich City",
+    "filename": "norwich-city-logo-footylogos.png",
+    "sha256": "00272ba81e3424dddeb481ce4c3a183daeebbbcd9ab2ae0b4dda583c4be23169"
+  },
+  {
+    "slug": "portsmouth",
+    "name": "Portsmouth",
+    "filename": "portsmouth-logo-footylogos.png",
+    "sha256": "85afad9645a02c499617c0a021179157a08db64509b6e4023b6fbbd810b3bb7b"
+  },
+  {
+    "slug": "preston-north-end",
+    "name": "Preston North End",
+    "filename": "preston-north-end-logo-footylogos.png",
+    "sha256": "88edefa98d9efd9892d3924a0f92ff0957e54b52de340d48de409874f02bc65e"
+  },
+  {
+    "slug": "queens-park-rangers",
+    "name": "Queens Park Rangers",
+    "filename": "queens-park-rangers-logo-footylogos.png",
+    "sha256": "c41db9571d58beecdcc11b1906198fe225880a9df96f64eef85ce980262709d6"
+  },
+  {
+    "slug": "sheffield-united",
+    "name": "Sheffield United",
+    "filename": "sheffield-united-logo-footylogos.png",
+    "sha256": "7a8d21247aed1188cbfe50294c586b640bad0e58faab27fa3bf36d6c2b5eddef"
+  },
+  {
+    "slug": "southampton",
+    "name": "Southampton",
+    "filename": "southampton-logo-footylogos.png",
+    "sha256": "6301cf6270c9d7f163a748755313a84e4c0efb2e4bd9409ed3c1904abe31ba52"
+  },
+  {
+    "slug": "stoke-city",
+    "name": "Stoke City",
+    "filename": "stoke-city-logo-footylogos.png",
+    "sha256": "75af3a17e9a6d6540819a8151b8e64ad7ecdc1eef07290a548344ece833333c2"
+  },
+  {
+    "slug": "swansea-city",
+    "name": "Swansea City",
+    "filename": "swansea-city-logo-footylogos.png",
+    "sha256": "0aeae5886e68671238b60913500e3d9954ffb8754fd2a95e33dec4c791a68cb7"
+  },
+  {
+    "slug": "watford",
+    "name": "Watford",
+    "filename": "watford-logo-footylogos.png",
+    "sha256": "82e12d98565c4f1239000769570c3a8e3d182157ba075b730287c5cceba9b91c"
+  },
+  {
+    "slug": "west-bromwich-albion",
+    "name": "West Bromwich Albion",
+    "filename": "west-bromwich-albion-logo-footylogos.png",
+    "sha256": "6324365ad01a2d7f54fab8bded059f8bc95d9ea527d6a99b47ced29757b00e13"
+  },
+  {
+    "slug": "west-ham-united",
+    "name": "West Ham United",
+    "filename": "west-ham-united-logo-footylogos.png",
+    "sha256": "7081f10c743ff8beb998087d637cd3e35bcf1d4cd16aa282b002261ad29a41fa"
+  },
+  {
+    "slug": "wolverhampton-wanderers",
+    "name": "Wolverhampton Wanderers",
+    "filename": "wolverhampton-wanderers-logo-footylogos.png",
+    "sha256": "5e20467138186332bf3d54d74486b6dff73c3d41785edfcc43d80ba0be6fb45f"
+  },
+  {
+    "slug": "wrexham-afc",
+    "name": "Wrexham AFC",
+    "filename": "wrexham-afc-logo-footylogos.png",
+    "sha256": "7ba3b95ad4533efbd8d93d11b670decc56bfaa775c1f107b75265fb382aa3d1b"
+  }
+]
