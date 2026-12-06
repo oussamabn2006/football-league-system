@@ -24,6 +24,3 @@ Build a modular football platform that allows users to explore competitions, fol
 - **Data storage:** CSV
 - **Machine Learning:** Multiclass Logistic Regression (planned)
 
-## Development Status
-
-The initial foundation is implemented, including API integration, match parsing, validation, CSV storage, standings, team browsing, and automated tests. Historical data analysis and the prediction engine are planned development stages.
